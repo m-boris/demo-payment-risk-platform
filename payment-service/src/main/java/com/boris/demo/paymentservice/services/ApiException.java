@@ -1,4 +1,4 @@
-package com.boris.demo.paymentservice.exception;
+package com.boris.demo.paymentservice.services;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;

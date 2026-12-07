@@ -19,7 +19,7 @@ import java.util.List;
 /**
  * Every error response is a ProblemDetail (application/problem+json).
  * {@link ResponseEntityExceptionHandler} covers Spring MVC's own exceptions and
- * {@link com.boris.demo.paymentservice.exception.ApiException}; anything unexpected becomes a generic 500.
+ * {@link com.boris.demo.paymentservice.services.ApiException}; anything unexpected becomes a generic 500.
  */
 @Slf4j
 @RestControllerAdvice
