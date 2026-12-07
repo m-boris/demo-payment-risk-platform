@@ -73,7 +73,7 @@ How the design handles failure:
 |---|---|---|
 | Language | Java 11 | Java 25 |
 | Framework | Spring Boot 2.2 | Spring Boot 4.2 |
-| Messaging | Kafka with ZooKeeper | Kafka 4 (KRaft, no ZooKeeper) |
+| Messaging | Kafka client 2.3; broker run by hand with ZooKeeper | Kafka client 4.4; Kafka 4 broker in Docker (KRaft, no ZooKeeper) |
 | Database | PostgreSQL, Hibernate 5 | PostgreSQL 17, Hibernate 7 |
 | API docs | Springfox | springdoc-openapi |
 | Security | none | OAuth2 resource server (JWT) |
