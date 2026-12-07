@@ -1,4 +1,4 @@
-# Runs the whole platform locally: docker compose up --build
+# Runs the whole platform locally: docker compose up
 # Local development only: mock-oauth2 issues a valid token to anyone who asks.
 name: payment-risk-platform
 
@@ -49,6 +49,8 @@ services:
       context: .
       args:
         SERVICE: risk-service
+    # Rebuild on every `docker compose up`, so code changes are never silently ignored.
+    pull_policy: build
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
@@ -63,6 +65,8 @@ services:
       context: .
       args:
         SERVICE: payment-service
+    # Rebuild on every `docker compose up`, so code changes are never silently ignored.
+    pull_policy: build
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092

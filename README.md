@@ -99,8 +99,10 @@ The root `pom.xml` builds both services. The tests start PostgreSQL and Kafka in
 `compose.yaml` runs the whole platform: PostgreSQL, Kafka, both services, and a local token server.
 
 ```bash
-docker compose up --build
+docker compose up
 ```
+
+The service images are rebuilt on every `up` (`pull_policy: build`), so code changes are always picked up.
 
 | Container | Host port | Purpose |
 |---|---|---|
