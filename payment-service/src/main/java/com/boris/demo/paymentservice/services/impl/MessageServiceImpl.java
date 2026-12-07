@@ -2,8 +2,7 @@ package com.boris.demo.paymentservice.services.impl;
 
 import com.boris.demo.paymentservice.model.PaymentRequest;
 import com.boris.demo.paymentservice.services.MessageService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -12,7 +11,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class MessageServiceImpl implements MessageService {
 
-    ObjectMapper objectMapper = new ObjectMapper();
+    JsonMapper objectMapper = JsonMapper.builder().build();
 
     @Autowired
     private KafkaTemplate<String, String> kafkaTemplate;
@@ -21,7 +20,7 @@ public class MessageServiceImpl implements MessageService {
     private String paymentTopic;
 
     @Override
-    public void sendPaymentRequest(PaymentRequest paymentRequest) throws JsonProcessingException {
+    public void sendPaymentRequest(PaymentRequest paymentRequest) {
         kafkaTemplate.send( paymentTopic, objectMapper.writeValueAsString( paymentRequest ) );
     }
 }

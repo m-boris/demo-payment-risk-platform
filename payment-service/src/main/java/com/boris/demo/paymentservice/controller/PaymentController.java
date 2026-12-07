@@ -5,7 +5,7 @@ import com.boris.demo.paymentservice.model.Payment;
 import com.boris.demo.paymentservice.model.PaymentRequest;
 import com.boris.demo.paymentservice.services.MessageService;
 import com.boris.demo.paymentservice.services.PaymentService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,7 +16,7 @@ import java.util.UUID;
 @RestController
 public class PaymentController {
 
-    ObjectMapper objectMapper = new ObjectMapper();
+    JsonMapper objectMapper = JsonMapper.builder().build();
 
     @Autowired
     private PaymentService paymentService;

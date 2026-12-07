@@ -3,7 +3,7 @@ package com.boris.demo.riskengine.services.impl;
 import com.boris.demo.riskengine.enums.PaymentStatusEnum;
 import com.boris.demo.riskengine.model.PaymentRequest;
 import com.boris.demo.riskengine.repository.PaymentRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomUtils;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class PaymentRiskService {
 
-    ObjectMapper objectMapper = new ObjectMapper();
+    JsonMapper objectMapper = JsonMapper.builder().build();
 
     @Autowired
     PaymentRepository paymentRepository;
