@@ -160,6 +160,15 @@ With the payment service running, open:
 - Swagger UI: <http://localhost:8081/swagger-ui/index.html>
 - OpenAPI spec: <http://localhost:8081/v3/api-docs>
 
+To call the API from Swagger UI, click **Authorize** and paste a token. With Docker Compose, get one from the local token server and copy the `access_token` value:
+
+```bash
+curl -s -X POST localhost:8090/default/token \
+  -d "grant_type=client_credentials&client_id=alice&client_secret=x&scope=payments"
+```
+
+The `client_id` becomes your identity, so use a different one for each user. The currency endpoints work without a token.
+
 See [payment-service/README.md](payment-service/README.md) for configuration settings and API rules.
 
 ## Project structure
