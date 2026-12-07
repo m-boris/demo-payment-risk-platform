@@ -1,4 +1,4 @@
-package com.boris.demo.paymentservice.security;
+package com.boris.demo.paymentservice.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

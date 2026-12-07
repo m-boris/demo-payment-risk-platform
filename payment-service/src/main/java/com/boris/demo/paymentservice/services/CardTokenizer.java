@@ -1,4 +1,4 @@
-package com.boris.demo.paymentservice.security;
+package com.boris.demo.paymentservice.services;
 
 import com.boris.demo.paymentservice.enums.PaymentMethodNameEnum;
 

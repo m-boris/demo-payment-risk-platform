@@ -4,7 +4,7 @@ import com.boris.demo.paymentservice.entity.PaymentEntity;
 import com.boris.demo.paymentservice.entity.PaymentMethodEntity;
 import com.boris.demo.paymentservice.entity.UserEntity;
 import com.boris.demo.paymentservice.enums.PaymentStatusEnum;
-import com.boris.demo.paymentservice.exception.ApiException;
+import com.boris.demo.paymentservice.services.ApiException;
 import com.boris.demo.paymentservice.mappers.PaymentMapper;
 import com.boris.demo.paymentservice.model.InitPaymentRequest;
 import com.boris.demo.paymentservice.model.PageDTO;
