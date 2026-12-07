@@ -1,46 +1,43 @@
 package com.boris.demo.paymentservice.controller;
 
+import com.boris.demo.paymentservice.model.InitPaymentRequest;
 import com.boris.demo.paymentservice.model.PageDTO;
 import com.boris.demo.paymentservice.model.Payment;
-import com.boris.demo.paymentservice.model.PaymentRequest;
-import com.boris.demo.paymentservice.services.MessageService;
 import com.boris.demo.paymentservice.services.PaymentService;
-import tools.jackson.databind.json.JsonMapper;
-import lombok.SneakyThrows;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.UUID;
 
 @Slf4j
 @RestController
+@RequiredArgsConstructor
 public class PaymentController {
 
-    JsonMapper objectMapper = JsonMapper.builder().build();
+    private final PaymentService paymentService;
 
-    @Autowired
-    private PaymentService paymentService;
-
-    @Autowired
-    private MessageService messageService;
-
-    @SneakyThrows
     @PostMapping( "/payment/init" )
-    public UUID doPay(@RequestBody PaymentRequest paymentRequest){
-        log.info( "Start payment, requested object: {}", objectMapper.writeValueAsString( paymentRequest ) );
-        UUID paymentId = paymentService.initializePayment(paymentRequest);
-        paymentRequest.setId( paymentId );
-        messageService.sendPaymentRequest( paymentRequest );
+    public UUID doPay(@AuthenticationPrincipal Jwt jwt,
+                      @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
+                      @Valid @RequestBody InitPaymentRequest paymentRequest){
+        UUID paymentId = paymentService.initializePayment( jwt.getSubject(), paymentRequest, idempotencyKey );
+        log.info( "Payment {} initialized: {} {} to {}", paymentId, paymentRequest.amount(), paymentRequest.currency(), paymentRequest.payeeId() );
         return paymentId;
     }
 
     @GetMapping( "/payments" )
-    public PageDTO<Payment> getPayments(@RequestParam(required = false, defaultValue = "0") int page, @RequestParam(required = false, defaultValue = "10") int size){
-        return paymentService.getPayments( page, size );
+    public PageDTO<Payment> getPayments(@AuthenticationPrincipal Jwt jwt,
+                                        @RequestParam(required = false, defaultValue = "0") int page,
+                                        @RequestParam(required = false, defaultValue = "10") int size){
+        return paymentService.getPayments( jwt.getSubject(), page, size );
     }
 
     @GetMapping( "/payment/{paymentId}" )
-    public Payment getPayment( @PathVariable UUID paymentId ){
-        return paymentService.getPaymentById( paymentId );
+    public Payment getPayment( @AuthenticationPrincipal Jwt jwt, @PathVariable UUID paymentId ){
+        return paymentService.getPaymentById( jwt.getSubject(), paymentId );
     }
 }

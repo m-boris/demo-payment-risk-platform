@@ -17,6 +17,10 @@ public class UserEntity extends Auditable{
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    /** The JWT subject of the account that owns this user. */
+    @Column(unique = true)
+    private String subject;
+
     private String fullName; // simplicity, first name, last name is better
 
     private String email;

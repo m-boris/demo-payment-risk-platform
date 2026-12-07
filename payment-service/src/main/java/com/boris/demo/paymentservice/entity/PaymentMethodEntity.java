@@ -20,5 +20,10 @@ public class PaymentMethodEntity extends Auditable{
     @Enumerated(EnumType.STRING)
     private PaymentMethodNameEnum paymentMethodName;
 
-    private String paymentData; // account number, credit card number, should be replaced with interface
+    /** The payment provider's token for this card or account. The number itself is never stored. */
+    @Column(nullable = false)
+    private String providerToken;
+
+    @Column(nullable = false, length = 4)
+    private String last4;
 }

@@ -10,15 +10,15 @@ Neither service compiles on JDK 21, because the old Lombok from Spring Boot 2.2.
 
 ## 1. Fix first
 
-- [ ] `POST /user` accepts a client-supplied `id`, so a caller can overwrite an existing user. Use request DTOs without `id`.
-- [ ] Responses include full card and account numbers. Store a provider token and last 4 digits only.
-- [ ] No authentication, and no check that the payment method belongs to the payer. Add Spring Security (OAuth2/JWT) and an ownership check.
-- [ ] No input validation (negative amounts, unsupported currencies, paying yourself). Add Bean Validation and domain checks.
-- [ ] A failed Kafka send can leave a payment `PENDING` forever. Use a transactional outbox.
-- [ ] A client retry creates a second payment. Support an `Idempotency-Key` header.
-- [ ] `"NIS"` isn't an ISO 4217 code. Use `"ILS"`.
-- [ ] Wrong status codes: duplicate user returns 208, missing payment 400, missing user 204. Return 409 and 404 with `ProblemDetail`.
-- [ ] The catch-all handler exposes exception messages as 400. Return a generic 500.
+- [x] `POST /user` accepts a client-supplied `id`, so a caller can overwrite an existing user. Use request DTOs without `id`.
+- [x] Responses include full card and account numbers. Store a provider token and last 4 digits only.
+- [x] No authentication, and no check that the payment method belongs to the payer. Add Spring Security (OAuth2/JWT) and an ownership check.
+- [x] No input validation (negative amounts, unsupported currencies, paying yourself). Add Bean Validation and domain checks.
+- [x] A failed Kafka send can leave a payment `PENDING` forever. Use a transactional outbox.
+- [x] A client retry creates a second payment. Support an `Idempotency-Key` header.
+- [x] `"NIS"` isn't an ISO 4217 code. Use `"ILS"`.
+- [x] Wrong status codes: duplicate user returns 208, missing payment 400, missing user 204. Return 409 and 404 with `ProblemDetail`.
+- [x] The catch-all handler exposes exception messages as 400. Return a generic 500.
 
 ## 2. Upgrade the platform
 

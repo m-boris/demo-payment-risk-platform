@@ -19,6 +19,6 @@ public class CurrencyServiceImpl implements CurrencyService {
 
     @Override
     public List<String> getSupportedCurrencyCodes() {
-        return Arrays.asList( "USD", "EUR", "NIS" );
+        return Arrays.asList( "USD", "EUR", "ILS" );
     }
 }

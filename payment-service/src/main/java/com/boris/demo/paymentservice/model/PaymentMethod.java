@@ -16,6 +16,6 @@ import java.util.UUID;
 public class PaymentMethod {
     private UUID id;
     private PaymentMethodNameEnum paymentMethodName;
-    private String paymentData; // account number, credit card number, should be replaced with interface
+    private String last4;
     private Date creationDate;
 }
