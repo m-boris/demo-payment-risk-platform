@@ -7,7 +7,5 @@ import org.mapstruct.Mapper;
 @Mapper( componentModel = "spring")
 public interface PaymentMethodMapper {
 
-    PaymentMethodEntity paymentMethodToPaymentMethodEntity( PaymentMethod paymentMethod );
-
     PaymentMethod paymentMethodEntityToPaymentMethod( PaymentMethodEntity paymentMethodEntity );
 }

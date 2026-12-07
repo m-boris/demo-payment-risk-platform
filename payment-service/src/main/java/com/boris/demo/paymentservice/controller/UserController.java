@@ -1,30 +1,28 @@
 package com.boris.demo.paymentservice.controller;
 
+import com.boris.demo.paymentservice.model.CreateUserRequest;
 import com.boris.demo.paymentservice.model.PageDTO;
-import com.boris.demo.paymentservice.model.PaymentMethod;
+import com.boris.demo.paymentservice.model.PaymentMethodRequest;
 import com.boris.demo.paymentservice.model.User;
 import com.boris.demo.paymentservice.services.UserService;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.client.HttpClientErrorException;
 
-import java.util.List;
 import java.util.UUID;
 
-@Slf4j
 @RestController
+@RequiredArgsConstructor
 public class UserController {
 
-    @Autowired
-    private UserService userService;
+    private final UserService userService;
 
     @PostMapping( path = "/user")
-    public User createUser( @RequestBody User user ){
-        return userService.createUser( user );
+    public User createUser(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateUserRequest request ){
+        return userService.createUser( jwt.getSubject(), request );
     }
-
 
     @GetMapping( path = "/user/{id}" )
     public User getUserById(@PathVariable UUID id ){
@@ -39,15 +37,8 @@ public class UserController {
     }
 
     @PatchMapping( path = "user/{id}/add-payment-method" )
-    public User addPaymentMethod(@PathVariable(name = "id") UUID userId, @RequestBody PaymentMethod paymentMethod ){
-        return userService.addPaymentMethod( userId, paymentMethod );
+    public User addPaymentMethod(@AuthenticationPrincipal Jwt jwt, @PathVariable(name = "id") UUID userId,
+                                 @Valid @RequestBody PaymentMethodRequest paymentMethod ){
+        return userService.addPaymentMethod( jwt.getSubject(), userId, paymentMethod );
     }
-
-
-    @ExceptionHandler(HttpClientErrorException.class)
-    public ResponseEntity<Object> handleAppException(HttpClientErrorException ex) {
-        log.error( "Client error, message: {}", ex.getMessage() );
-        return new ResponseEntity<>(ex.getMessage(), ex.getStatusCode() );
-    }
-
 }
