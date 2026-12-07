@@ -11,7 +11,9 @@ import java.util.UUID;
 @Getter
 @Setter
 @Entity
-@Table( name="payment" )
+@Table( name="payment",
+        // A payer's Idempotency-Key identifies one payment. Postgres allows many NULL keys.
+        uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "idempotency_key"}) )
 public class PaymentEntity extends Auditable {
 
     @Id
@@ -37,4 +39,12 @@ public class PaymentEntity extends Auditable {
 
     @Enumerated(EnumType.STRING)
     private PaymentStatusEnum paymentStatus;
+
+    /** The Idempotency-Key the payer sent, if any. */
+    @Column(name = "idempotency_key")
+    private String idempotencyKey;
+
+    /** SHA-256 of the request, to tell a retry from a different payment that reuses the key. */
+    @Column(length = 64)
+    private String requestHash;
 }

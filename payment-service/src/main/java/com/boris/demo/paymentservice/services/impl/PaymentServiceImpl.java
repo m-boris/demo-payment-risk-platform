@@ -5,8 +5,6 @@ import com.boris.demo.paymentservice.entity.PaymentMethodEntity;
 import com.boris.demo.paymentservice.entity.UserEntity;
 import com.boris.demo.paymentservice.enums.PaymentStatusEnum;
 import com.boris.demo.paymentservice.exception.ApiException;
-import com.boris.demo.paymentservice.idempotency.IdempotencyKeyEntity;
-import com.boris.demo.paymentservice.idempotency.IdempotencyKeyRepository;
 import com.boris.demo.paymentservice.mappers.PaymentMapper;
 import com.boris.demo.paymentservice.model.InitPaymentRequest;
 import com.boris.demo.paymentservice.model.PageDTO;
@@ -46,7 +44,6 @@ public class PaymentServiceImpl implements PaymentService {
     private final JpaUserRepository jpaUserRepository;
     private final JpaPaymentMethodRepository jpaPaymentMethodRepository;
     private final JpaPaymentEntity jpaPaymentEntity;
-    private final IdempotencyKeyRepository idempotencyKeyRepository;
     private final OutboxRepository outboxRepository;
     private final CurrencyService currencyService;
     private final PaymentMapper paymentMapper;
@@ -61,7 +58,7 @@ public class PaymentServiceImpl implements PaymentService {
 
         String requestHash = hash(request);
         if (idempotencyKey != null) {
-            Optional<UUID> previous = previousPayment(subject, idempotencyKey, requestHash);
+            Optional<UUID> previous = previousPayment(payer, idempotencyKey, requestHash);
             if (previous.isPresent()) {
                 return previous.get();
             }
@@ -89,27 +86,26 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setUser(payer);
         payment.setPayee(payee);
         payment.setPaymentMethod(paymentMethod);
-        payment = jpaPaymentEntity.save(payment);
+        payment.setIdempotencyKey(idempotencyKey);
+        payment.setRequestHash(idempotencyKey == null ? null : requestHash);
+        // Flush now, so a concurrent request with the same key fails here (409) and rolls back.
+        payment = jpaPaymentEntity.saveAndFlush(payment);
 
         // Same transaction as the payment: either both exist or neither does.
         outboxRepository.save(new OutboxMessageEntity(paymentTopic, payment.getId().toString(), paymentMessage(payment)));
-        if (idempotencyKey != null) {
-            // Flush now, so a concurrent request with the same key fails here (409) and rolls back.
-            idempotencyKeyRepository.saveAndFlush(new IdempotencyKeyEntity(subject, idempotencyKey, requestHash, payment.getId()));
-        }
         return payment.getId();
     }
 
-    private Optional<UUID> previousPayment(String subject, String idempotencyKey, String requestHash) {
+    private Optional<UUID> previousPayment(UserEntity payer, String idempotencyKey, String requestHash) {
         if (idempotencyKey.isBlank() || idempotencyKey.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
             throw ApiException.badRequest("Idempotency-Key must be 1 to " + MAX_IDEMPOTENCY_KEY_LENGTH + " characters");
         }
-        return idempotencyKeyRepository.findBySubjectAndIdempotencyKey(subject, idempotencyKey)
+        return jpaPaymentEntity.findByUser_IdAndIdempotencyKey(payer.getId(), idempotencyKey)
                 .map(previous -> {
                     if (!previous.getRequestHash().equals(requestHash)) {
                         throw ApiException.unprocessable("This Idempotency-Key was already used for a different payment");
                     }
-                    return previous.getPaymentId();
+                    return previous.getId();
                 });
     }
 
