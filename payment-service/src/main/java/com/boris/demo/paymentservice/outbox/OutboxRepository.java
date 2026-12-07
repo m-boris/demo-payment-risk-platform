@@ -1,20 +1,22 @@
 package com.boris.demo.paymentservice.outbox;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 public interface OutboxRepository extends JpaRepository<OutboxMessageEntity, UUID> {
 
-    /** Locks the oldest unpublished messages; other instances skip them instead of waiting. */
-    @Query(value = """
-            select * from outbox_message
-            where published_at is null
-            order by created_at
-            limit :limit
-            for update skip locked""", nativeQuery = true)
-    List<OutboxMessageEntity> lockUnpublished(@Param("limit") int limit);
+    List<OutboxMessageEntity> findByPublishedAtIsNullOrderByCreatedAt(Limit limit);
+
+    @Transactional
+    @Modifying
+    @Query("update OutboxMessageEntity m set m.publishedAt = :publishedAt where m.id = :id")
+    void markPublished(@Param("id") UUID id, @Param("publishedAt") Instant publishedAt);
 }
