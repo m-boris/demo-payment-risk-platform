@@ -1,5 +1,6 @@
-package com.boris.demo.paymentservice.outbox;
+package com.boris.demo.paymentservice.repository;
 
+import com.boris.demo.paymentservice.entity.OutboxMessageEntity;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;

@@ -1,5 +1,7 @@
-package com.boris.demo.paymentservice.outbox;
+package com.boris.demo.paymentservice.services;
 
+import com.boris.demo.paymentservice.entity.OutboxMessageEntity;
+import com.boris.demo.paymentservice.repository.OutboxRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Limit;

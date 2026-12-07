@@ -1,4 +1,4 @@
-package com.boris.demo.paymentservice.outbox;
+package com.boris.demo.paymentservice.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
