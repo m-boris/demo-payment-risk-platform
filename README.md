@@ -83,9 +83,8 @@ How the design handles failure:
 
 ### Prerequisites
 
-- Java 25
-- Maven 3.9+
-- Docker, for local PostgreSQL and Kafka, and for the tests
+- Docker, to run the platform and for the tests
+- Java 25 and Maven 3.9+, to build and test outside Docker
 
 ### Build and test
 
@@ -95,35 +94,64 @@ mvn clean verify
 
 The root `pom.xml` builds both services. The tests start PostgreSQL and Kafka in Docker with Testcontainers, so Docker must be running.
 
-### Run locally
+### Run with Docker Compose
 
-1. Start PostgreSQL and Kafka:
+`compose.yaml` runs the whole platform: PostgreSQL, Kafka, both services, and a local token server.
 
-   ```bash
-   docker run -d --name payments-postgres -e POSTGRES_PASSWORD=admin -p 5432:5432 postgres:17
-   docker run -d --name payments-kafka -p 9092:9092 apache/kafka:4.4.0
-   ```
+```bash
+docker compose up
+```
 
-2. Build the services:
+The service images are rebuilt on every `up` (`pull_policy: build`), so code changes are always picked up.
 
-   ```bash
-   mvn clean package -DskipTests
-   ```
+| Container | Host port | Purpose |
+|---|---|---|
+| `payment-service` | 8081 | REST API |
+| `risk-service` | none | Kafka consumer, no HTTP API |
+| `postgres` | 5432 | Database (user `postgres`, password `admin`) |
+| `kafka` | 9094 | Kafka 4 broker; containers use `kafka:9092` |
+| `mock-oauth2` | 8090 | Local OpenID Connect token server ([mock-oauth2-server](https://github.com/navikt/mock-oauth2-server)) |
 
-3. Start the risk service:
+The token server gives a valid token to anyone who asks, and the `client_id` becomes the user's identity. **Use it only for local development.**
 
-   ```bash
-   java -jar risk-service/target/risk-service-0.0.1-SNAPSHOT.jar
-   ```
+Try a payment:
 
-4. Start the payment service. It needs an OpenID Connect issuer for its JWTs, such as Keycloak or Auth0:
+```bash
+# 1. Get a token for each user (the client_id is the user's identity)
+token() {
+  curl -s -X POST localhost:8090/default/token \
+    -d "grant_type=client_credentials&client_id=$1&client_secret=x&scope=payments" \
+    | tr -d '\n' | sed -E 's/.*"access_token" *: *"([^"]*)".*/\1/'
+}
+ALICE=$(token alice); BOB=$(token bob)
 
-   ```bash
-   JWT_ISSUER_URI=https://your-issuer.example.com/realms/demo \
-     java -jar payment-service/target/paymentRequest-service-0.0.1-SNAPSHOT.jar
-   ```
+# 2. Create both users, each with a card
+curl -s -H "Authorization: Bearer $ALICE" -H 'Content-Type: application/json' localhost:8081/user \
+  -d '{"fullName":"Alice Smith","email":"alice@example.com","paymentMethods":[{"paymentMethodName":"VISA","paymentData":"4111 1111 1111 1111"}]}'
+curl -s -H "Authorization: Bearer $BOB" -H 'Content-Type: application/json' localhost:8081/user \
+  -d '{"fullName":"Bob Jones","email":"bob@example.com","paymentMethods":[{"paymentMethodName":"VISA","paymentData":"5500 0000 0000 0004"}]}'
 
-The repository doesn't include a local token issuer yet, so calling the API by hand needs one of your own. The tests don't need one, because they create their own tokens.
+# 3. Alice pays Bob: use Bob's user id and Alice's payment method id from the responses above
+curl -s -H "Authorization: Bearer $ALICE" -H 'Content-Type: application/json' -H 'Idempotency-Key: first-payment' \
+  localhost:8081/payment/init \
+  -d '{"payeeId":"<bob-user-id>","paymentMethod":"<alice-payment-method-id>","amount":"70.50","currency":"USD"}'
+
+# 4. A moment later the risk service has decided: ACCEPTED or REJECTED
+curl -s -H "Authorization: Bearer $ALICE" localhost:8081/payment/<payment-id>
+```
+
+Stop everything with `docker compose down`. Add `-v` to also delete the database.
+
+### Run the services from your IDE
+
+Start only the infrastructure with `docker compose up postgres kafka mock-oauth2`, then run the services from your IDE or with `java -jar`. Set these environment variables for the payment service:
+
+```bash
+JWT_ISSUER_URI=http://localhost:8090/default
+SPRING_KAFKA_BOOTSTRAP_SERVERS=localhost:9094
+```
+
+Set `SPRING_KAFKA_BOOTSTRAP_SERVERS=localhost:9094` for the risk service too.
 
 ### API documentation
 
@@ -132,6 +160,15 @@ With the payment service running, open:
 - Swagger UI: <http://localhost:8081/swagger-ui/index.html>
 - OpenAPI spec: <http://localhost:8081/v3/api-docs>
 
+To call the API from Swagger UI, click **Authorize** and paste a token. With Docker Compose, get one from the local token server and copy the `access_token` value:
+
+```bash
+curl -s -X POST localhost:8090/default/token \
+  -d "grant_type=client_credentials&client_id=alice&client_secret=x&scope=payments"
+```
+
+The `client_id` becomes your identity, so use a different one for each user. The currency endpoints work without a token.
+
 See [payment-service/README.md](payment-service/README.md) for configuration settings and API rules.
 
 ## Project structure
@@ -139,6 +176,8 @@ See [payment-service/README.md](payment-service/README.md) for configuration set
 ```text
 .
 ├── pom.xml                                  # builds both services
+├── Dockerfile                               # builds either service image
+├── compose.yaml                             # runs the whole platform locally
 ├── payment-service/                         # REST API, payments, outbox publisher
 ├── risk-service/                            # Kafka consumer, risk decisions
 └── upgrade-project-from-2020-to-2026.md     # 2026 review and upgrade plan
@@ -153,5 +192,6 @@ From the [upgrade plan](upgrade-project-from-2020-to-2026.md):
 - [ ] The risk service publishes a `RiskAssessed` event instead of updating the payment table directly
 - [ ] Rule-based risk scoring (amount, velocity, new payee) instead of a random score
 - [ ] Flyway database migrations
-- [ ] Docker Compose, CI and a local token issuer
+- [x] Docker Compose with a local token issuer
+- [ ] CI
 - [ ] Observability with Actuator and OpenTelemetry
