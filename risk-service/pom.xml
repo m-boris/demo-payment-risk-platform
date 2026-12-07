@@ -9,13 +9,13 @@
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.boris.demo</groupId>
-	<artifactId>paymentRequest-service</artifactId>
+	<artifactId>risk-service</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>paymentRequest-service</name>
-	<description>Payment service demo</description>
+	<name>risk-service</name>
+	<description>Risk service demo</description>
 
 	<properties>
-		<java.version>11</java.version>
+		<java.version>25</java.version>
 		
 	</properties>
 
