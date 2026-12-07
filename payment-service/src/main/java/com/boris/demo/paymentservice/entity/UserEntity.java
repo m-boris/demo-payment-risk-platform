@@ -3,7 +3,7 @@ package com.boris.demo.paymentservice.entity;
 import lombok.Getter;
 import lombok.Setter;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -14,7 +14,7 @@ import java.util.UUID;
 @Table( name="users" )
 public class UserEntity extends Auditable{
     @Id
-    @GeneratedValue(generator="system-uuid")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     private String fullName; // simplicity, first name, last name is better

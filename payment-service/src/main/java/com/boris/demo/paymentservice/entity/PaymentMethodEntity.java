@@ -4,7 +4,7 @@ import com.boris.demo.paymentservice.enums.PaymentMethodNameEnum;
 import lombok.Getter;
 import lombok.Setter;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.util.UUID;
 
 @Getter
@@ -14,7 +14,7 @@ import java.util.UUID;
 public class PaymentMethodEntity extends Auditable{
 
     @Id
-    @GeneratedValue(generator="system-uuid")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Enumerated(EnumType.STRING)

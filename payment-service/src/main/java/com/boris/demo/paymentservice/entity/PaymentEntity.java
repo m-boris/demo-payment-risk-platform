@@ -3,7 +3,7 @@ package com.boris.demo.paymentservice.entity;
 import com.boris.demo.paymentservice.enums.PaymentStatusEnum;
 import lombok.*;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.util.Currency;
 import java.util.UUID;
@@ -15,7 +15,7 @@ import java.util.UUID;
 public class PaymentEntity extends Auditable {
 
     @Id
-    @GeneratedValue(generator="system-uuid")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Column( precision=20, scale=2 )
@@ -23,15 +23,15 @@ public class PaymentEntity extends Auditable {
 
     private Currency currency;
 
-    @OneToOne(cascade = CascadeType.REFRESH)
+    @ManyToOne(cascade = CascadeType.REFRESH)
     @JoinColumn(name = "user_id", referencedColumnName = "id")
     private UserEntity user;
 
-    @OneToOne(cascade = CascadeType.REFRESH)
+    @ManyToOne(cascade = CascadeType.REFRESH)
     @JoinColumn(name = "payee_id", referencedColumnName = "id")
     private UserEntity payee;
 
-    @OneToOne(cascade = CascadeType.REFRESH)
+    @ManyToOne(cascade = CascadeType.REFRESH)
     @JoinColumn(name = "payment_method_id", referencedColumnName = "id")
     private PaymentMethodEntity paymentMethod;
 
