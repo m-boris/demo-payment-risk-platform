@@ -8,6 +8,8 @@ Users, payment methods and payments. A new payment is saved as `PENDING` and pub
 |---|---|---|
 | `JWT_ISSUER_URI` | yes | OpenID Connect issuer whose JWTs callers send. The service doesn't start without it. |
 | `PAYMENT_TOPIC_NAME` | no | Kafka topic for new payments (default `payment_topic`). |
+| `app.outbox.retention` | no | How long published outbox messages are kept before deletion (default `7d`). Unpublished messages are never deleted. |
+| `app.outbox.cleanup-cron` | no | When the cleanup runs (default `0 0 * * * *`, hourly). |
 
 ## API rules
 

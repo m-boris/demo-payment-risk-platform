@@ -20,4 +20,9 @@ public interface OutboxRepository extends JpaRepository<OutboxMessageEntity, UUI
     @Modifying
     @Query("update OutboxMessageEntity m set m.publishedAt = :publishedAt where m.id = :id")
     void markPublished(@Param("id") UUID id, @Param("publishedAt") Instant publishedAt);
+
+    @Transactional
+    @Modifying
+    @Query("delete from OutboxMessageEntity m where m.publishedAt < :before")
+    int deletePublishedBefore(@Param("before") Instant before);
 }
