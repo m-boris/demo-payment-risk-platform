@@ -31,7 +31,7 @@ public class OutboxPublisher {
     private final OutboxRepository outboxRepository;
     private final KafkaTemplate<String, String> kafkaTemplate;
 
-    @Scheduled(fixedDelayString = "${app.outbox.poll-interval:500ms}")
+    @Scheduled(fixedDelayString = "${app.outbox.poll-interval:10s}")
     public void publishPending() {
         for (OutboxMessageEntity message : outboxRepository.findByPublishedAtIsNullOrderByCreatedAt(Limit.of(BATCH_SIZE))) {
             try {
