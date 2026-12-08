@@ -14,7 +14,7 @@ public class CurrencyServiceImpl implements CurrencyService {
     @Override
     public List<String> getCurrencyCodes() {
         Set<Currency> currencySet = Currency.getAvailableCurrencies();
-        return currencySet.stream().map( c-> c.getCurrencyCode() ).collect( Collectors.toList() );
+        return currencySet.stream().map(Currency::getCurrencyCode).sorted().collect( Collectors.toList() );
     }
 
     @Override
