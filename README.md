@@ -65,6 +65,7 @@ How the design handles failure:
 
 - **Transactional outbox:** the payment and its Kafka message are saved in the same database transaction. If Kafka is down, the message waits in the database and is sent once Kafka recovers, so no payment is stuck in `PENDING`.
 - **At-least-once delivery:** a message can arrive twice. The risk service only changes payments that are still `PENDING`, so a duplicate has no effect.
+- **Kafka retention:** the payment service creates `payment_topic` itself, with a 7-day retention (`app.kafka.payment-topic.retention`). Kafka isn't the system of record: payments live in PostgreSQL, and the outbox keeps sent messages for 7 days. Retention only has to cover the longest time the risk service could be down.
 - **Idempotent requests:** a client can retry `POST /payment/init` with the same `Idempotency-Key` and gets the original payment back instead of a second one.
 
 ## Tech stack
