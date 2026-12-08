@@ -29,6 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Currency;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
@@ -64,8 +65,8 @@ public class PaymentServiceImpl implements PaymentService {
             }
         }
 
-        if (!currencyService.getSupportedCurrencyCodes().contains(request.currency().getCurrencyCode())) {
-            throw ApiException.badRequest("Currency " + request.currency().getCurrencyCode() + " is not supported");
+        if (!currencyService.getSupportedCurrencyCodes().contains(request.currency())) {
+            throw ApiException.badRequest("Currency " + request.currency() + " is not supported");
         }
         UserEntity payee = jpaUserRepository.findById(request.payeeId())
                 .orElseThrow(() -> ApiException.notFound("Payee not found"));
@@ -81,7 +82,7 @@ public class PaymentServiceImpl implements PaymentService {
 
         PaymentEntity payment = new PaymentEntity();
         payment.setAmount(request.amount());
-        payment.setCurrency(request.currency());
+        payment.setCurrency(Currency.getInstance(request.currency()));
         payment.setPaymentStatus(PaymentStatusEnum.PENDING);
         payment.setUser(payer);
         payment.setPayee(payee);
@@ -155,7 +156,7 @@ public class PaymentServiceImpl implements PaymentService {
     private static String hash(InitPaymentRequest request) {
         String canonical = String.join("|",
                 request.amount().stripTrailingZeros().toPlainString(),
-                request.currency().getCurrencyCode(),
+                request.currency(),
                 request.payeeId().toString(),
                 request.paymentMethod().toString());
         try {

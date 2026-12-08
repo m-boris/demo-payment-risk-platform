@@ -1,0 +1,11 @@
+# Opens a remote debug port on the payment service:
+#   docker compose -f compose.yaml -f compose.debug.yaml up
+# then attach a debugger to localhost:5005 (IntelliJ: "Debug payment-service in Docker").
+services:
+  payment-service:
+    environment:
+      # Read by the JVM at startup; "*" makes it listen outside the container too.
+      # Use suspend=y to make the service wait for the debugger before starting.
+      JAVA_TOOL_OPTIONS: -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005
+    ports:
+      - "5005:5005"
