@@ -154,6 +154,16 @@ SPRING_KAFKA_BOOTSTRAP_SERVERS=localhost:9094
 
 Set `SPRING_KAFKA_BOOTSTRAP_SERVERS=localhost:9094` for the risk service too.
 
+### Debug the payment service in Docker
+
+`compose.debug.yaml` opens a remote debug port (5005) on the payment service:
+
+```bash
+docker compose -f compose.yaml -f compose.debug.yaml up
+```
+
+In IntelliJ, run the shared **Debug payment-service in Docker** configuration (in `.run/`), or attach any debugger to `localhost:5005`. The container runs the code it was built from, so restart with the same command after changing code to keep breakpoints in line.
+
 ### API documentation
 
 With the payment service running, open:
@@ -179,6 +189,7 @@ See [payment-service/README.md](payment-service/README.md) for configuration set
 ├── pom.xml                                  # builds both services
 ├── Dockerfile                               # builds either service image
 ├── compose.yaml                             # runs the whole platform locally
+├── compose.debug.yaml                       # adds a debug port to the payment service
 ├── payment-service/                         # REST API, payments, outbox publisher
 ├── risk-service/                            # Kafka consumer, risk decisions
 └── upgrade-project-from-2020-to-2026.md     # 2026 review and upgrade plan
