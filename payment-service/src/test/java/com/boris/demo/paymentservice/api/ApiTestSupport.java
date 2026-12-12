@@ -4,6 +4,7 @@ import com.boris.demo.paymentservice.TestcontainersConfiguration;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.common.TopicPartition;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -25,7 +26,6 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 
-import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -37,10 +37,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest(properties = {
         "JWT_ISSUER_URI=https://issuer.test",
-        // Fail fast when the broker is unreachable, so outbox tests don't wait minutes.
+        // Fail fast when the broker is unreachable, so approval tests don't wait minutes.
         "spring.kafka.producer.properties.max.block.ms=2000",
         "spring.kafka.producer.properties.request.timeout.ms=2000",
         "spring.kafka.producer.properties.delivery.timeout.ms=3000",
+        // Tests run the sender themselves, so that a background run can't interfere.
+        "app.approval.poll-interval=1h",
+        "app.instance-name=test-instance",
         "spring.kafka.producer.value-serializer=com.boris.demo.paymentservice.api.FailingSerializer",
 })
 @AutoConfigureMockMvc
@@ -139,22 +142,25 @@ public abstract class ApiTestSupport {
         return mvc.perform(get(path).with(as(subject)));
     }
 
-    /** Waits for the payment's message on the payment topic and returns it. */
-    protected ConsumerRecord<?, ?> awaitPaymentMessage(UUID paymentId, Duration timeout) {
+    /** Every message sent so far for the payment. */
+    protected List<ConsumerRecord<?, ?>> paymentMessages(UUID paymentId) {
         Properties props = new Properties();
         props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         try (Consumer<?, ?> consumer = consumerFactory.createConsumer("test-" + UUID.randomUUID(), null, null, props)) {
-            consumer.subscribe(List.of(PAYMENT_TOPIC));
+            List<TopicPartition> partitions = consumer.partitionsFor(PAYMENT_TOPIC).stream()
+                    .map(p -> new TopicPartition(p.topic(), p.partition())).toList();
+            consumer.assign(partitions);
+            consumer.seekToBeginning(partitions);
+            Map<TopicPartition, Long> end = consumer.endOffsets(partitions);
             List<ConsumerRecord<?, ?>> found = new ArrayList<>();
-            await().atMost(timeout).until(() -> {
+            while (partitions.stream().anyMatch(p -> consumer.position(p) < end.get(p))) {
                 consumer.poll(Duration.ofMillis(200)).forEach(r -> {
-                    if (String.valueOf(r.value()).contains(paymentId.toString())) {
+                    if (paymentId.toString().equals(r.key())) {
                         found.add(r);
                     }
                 });
-                return !found.isEmpty();
-            });
-            return found.getFirst();
+            }
+            return found;
         }
     }
 }

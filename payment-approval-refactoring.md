@@ -88,7 +88,7 @@ Indexes:
   | `NO_DECISION_FROM_RISK_ENGINE` | "No decision from risk engine" | Payment → `REJECTED` after 6 sends with no decision. |
 
 - `PaymentStatusEnum` stays `PENDING, ACCEPTED, REJECTED`.
-- Expose `statusReason` in the `Payment` API model and in `PaymentMapper`.
+- Expose `statusReason` in the `Payment` API model. `PaymentMapper` maps it to the text.
 
 ---
 
@@ -151,7 +151,7 @@ List<PaymentApprovalEntity> findSendCandidates(@Param("statuses") Collection<App
                                                Limit limit);
 ```
 
-It is called with `EnumSet.of(WAITING_FOR_SENDING, SENT_FOR_APPROVAL)`, `clock.instant()`,
+It is called with `EnumSet.of(WAITING_FOR_SENDING, SENT_FOR_APPROVAL)`, `Instant.now()`,
 `maxAttempts` (6) and `Limit.of(batchSize)`.
 
 **Step 2: claim each row with optimistic locking, before sending.** This is a short update in its
@@ -388,7 +388,8 @@ WHERE id = :paymentId AND payment_status = 'PENDING'
 ## 4. Configuration
 
 ```properties
-app.instance-name=${HOSTNAME:${random.uuid}}   # container hostname in Docker
+# The container's hostname in Docker
+app.instance-name=${HOSTNAME:${random.uuid}}
 app.approval.poll-interval=10s
 app.approval.batch-size=100
 app.approval.max-attempts=6
@@ -398,12 +399,13 @@ app.approval.slow-retry-delay=2h
 app.approval.send-timeout=10s
 app.approval.release-max-tries=3
 app.approval.stuck-alert-after=24h
+# send() itself blocks while Kafka is unreachable, for 60s by default
+spring.kafka.producer.properties.max.block.ms=10000
 ```
 
 Remove `app.outbox.poll-interval`, `app.outbox.retention` and `app.outbox.cleanup-cron`.
 
-Timestamps come from the application clock (`Instant.now()`, through an injectable `Clock` so
-tests can control it). The shortest delay, 3 minutes, is much larger than any normal clock skew
+Timestamps come from the application clock (`Instant.now()`). The shortest delay, 3 minutes, is much larger than any normal clock skew
 between instances.
 
 ---
@@ -418,7 +420,7 @@ between instances.
 - `repository/PaymentApprovalRepository`: JPQL `@Query` methods `findSendCandidates`, `findExhausted`, `claim`, `releaseAfterFailure`, `markFailed`. The updates are `@Modifying` and return the row count.
 - `services/ApprovalSender`: scheduled read, claim, send and release
 - `services/ApprovalTimeoutHandler`: marks rows `APPROVAL_FAILED` and rejects the payment, in one `@Transactional` method
-- `config/ClockConfig`: a `Clock` bean
+- `config/ApprovalProperties`: the `app.approval.*` settings
 
 **Modify**
 - `PaymentEntity`: add `statusReason`
@@ -449,28 +451,36 @@ exists. If the table grows too large later, a retention job can archive final ro
 
 ---
 
-## 6. Tests (payment-service, Testcontainers)
+## 6. Tests (Testcontainers)
+
+**payment-service, `PaymentApprovalTest`.** The tests call the sender themselves, so the background
+schedule can't interfere. To avoid waiting, they move a row's `next_attempt_at` into the past.
 
 | Test | Checks |
 |---|---|
-| `approvalRowIsCreatedWithPayment` | After `POST /payments`: one row with `version=1`, `WAITING_FOR_SENDING`, `retry_count=0`. |
-| `approvalIsSentAndClaimed` | The message reaches Kafka. The row is `SENT_FOR_APPROVAL` with `instance_name` and `sent_at` set, `retry_count=1` and `version=2`. |
-| `staleVersionClaimIsRejected` | A claim with an old version updates 0 rows and sends nothing. |
-| `rowIsClaimedBeforeSend` | While the Kafka send is stalled, the row is already `SENT_FOR_APPROVAL` with `version=2` and `retry_count=1`. |
-| `failedSendGivesAttemptBack` | With `FailingSerializer.failNext(1)`, the row is `WAITING_FOR_SENDING` with `retry_count=0`, `version=3` and `last_error` set. It is delivered after 3 minutes. |
+| `theSenderIsScheduled` | The sender is registered as a scheduled task. |
+| `approvalRowIsCreatedWithPayment` | One row with `version=1`, `WAITING_FOR_SENDING`, `retry_count=0`. |
+| `approvalIsSentAndClaimed` | The message reaches Kafka. The row is `SENT_FOR_APPROVAL` with `version=2` and `retry_count=1`. |
+| `staleVersionClaimIsRejected` | A claim with an old version updates 0 rows. |
+| `concurrentSendersSendOnce` | Two senders read the same row, and only one sends it. |
+| `rowIsClaimedButNotLockedWhileBeingSent` | During the Kafka send, the row is already claimed and not locked. |
+| `failedSendGivesAttemptBack` | The row goes back to `retry_count=0` with `version=3`, and is delivered 3 minutes later. |
+| `failedSendDoesNotStopTheBatch` | The next payment is still sent. |
+| `unansweredPaymentIsSentSixTimesOnScheduleThenRejected` | The whole schedule in 3.3, then `APPROVAL_FAILED` and `REJECTED`. No 7th send. |
 | `failedSendInSlowPhaseRetriesAfter3Minutes` | A failed 4th send is tried again after 3 minutes, not 2 hours. |
-| `failedSixthSendDoesNotRejectPayment` | A failed 6th send leaves the payment `PENDING`, and it is sent again. |
-| `failedReleaseIsRecovered` | When the send and every release try fail, the batch continues, and the row is claimed again after its `next_attempt_at`. |
-| `fastPhaseResendsEvery3Minutes` | With the `Clock` moved forward 3 min after each send, sends 2 and 3 happen, and `retry_count` and `version` go up each time. |
-| `slowPhaseWaits2Hours` | After send 3, nothing is sent at +3 min. Send 4 happens at +2 h, and sends 5 and 6 follow 2 h apart. |
-| `sixSendsWithoutDecisionFailsApproval` | 2 h after send 6, the row is `APPROVAL_FAILED` and the payment is `REJECTED` with reason "No decision from risk engine". No 7th send happens. |
-| `rowIsNotLockedWhileBeingSent` | Keeps the existing `for update nowait` check while the Kafka send is stalled. |
-| `concurrentSendersSendOnce` | Two `ApprovalSender` runs at once produce one claim per attempt. |
-| `riskDecisionFinalizesApproval` | The decision SQL from 3.4, run against the shared schema, gives `APPROVED`/`ACCEPTED` and `DENIED`/`REJECTED` with the right reasons. Running it a second time is a no-op. |
-| `lateDecisionAfterFailureIsIgnored` | A decision that arrives after `APPROVAL_FAILED` leaves the payment `REJECTED` with reason "No decision from risk engine". |
+| `failedSixthSendDoesNotRejectPayment` | The payment stays `PENDING` and is sent again. |
+| `failedReleaseIsRecovered` | When every release try fails, the batch continues and the row is sent again later. |
+| `aDecisionMadeSinceTheRowWasReadIsNotOverwrittenWhenGivingUp` | Giving up with an old version changes nothing. |
 
-The tests use a controllable `Clock` and a short `poll-interval`, so they do not wait minutes or
-hours.
+**risk-service, `PaymentRepositoryTest`.** It tests the real `applyDecision` code, on tables with
+only the columns it uses.
+
+| Test | Checks |
+|---|---|
+| `aDecisionFinalizesTheApprovalAndThePayment` | `APPROVED`/`ACCEPTED` and `DENIED`/`REJECTED` with the right reasons, also from `WAITING_FOR_SENDING`. |
+| `theFirstDecisionWins` | A second decision changes nothing. |
+| `lateDecisionAfterFailureIsIgnored` | A decision after `APPROVAL_FAILED` changes nothing. |
+| `bothTablesChangeOrNeitherDoes` | If the payment update fails, the approval update is rolled back. |
 
 ---
 

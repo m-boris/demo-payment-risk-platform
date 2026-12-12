@@ -24,15 +24,15 @@ flowchart LR
 
     client -- "REST + JWT" --> payment
     idp -. "signing keys" .-> payment
-    payment -- "users, payments,<br/>outbox messages" --> db
+    payment -- "users, payments,<br/>approval tracking" --> db
     payment -- "publishes new payments" --> kafka
     kafka -- "consumes" --> risk
-    risk -- "sets ACCEPTED / REJECTED" --> db
+    risk -- "records the decision" --> db
 ```
 
 | Service | Responsibility |
 |---|---|
-| **payment-service** | REST API for users, payment methods and payments. Saves each new payment as `PENDING` and publishes it to Kafka. |
+| **payment-service** | REST API for users, payment methods and payments. Saves each new payment as `PENDING`, sends it for approval through Kafka, and sends it again if no decision arrives. |
 | **risk-service** | Listens on `payment_topic`, scores each payment, and moves it from `PENDING` to `ACCEPTED` or `REJECTED`. |
 
 ### Payment flow
@@ -47,25 +47,30 @@ sequenceDiagram
 
     Client->>P: POST /payment/init (JWT, optional Idempotency-Key)
     P->>P: validate request, check the payment method is the caller's
-    P->>DB: one transaction: insert payment (PENDING) + outbox message
+    P->>DB: one transaction: insert payment (PENDING) + approval (WAITING_FOR_SENDING)
     P-->>Client: payment id
-    loop every 500 ms
-        P->>DB: read unpublished outbox messages
-        P->>K: publish to payment_topic (key = payment id)
-        P->>DB: mark message published
+    loop every 10 s
+        P->>DB: read approvals that are due
+        P->>DB: claim each one if its version is unchanged (SENT_FOR_APPROVAL)
+        P->>K: send to payment_topic (key = payment id)
+        opt Kafka failed
+            P->>DB: give the attempt back (WAITING_FOR_SENDING)
+        end
     end
     K->>R: payment message
     R->>R: calculate risk score
-    R->>DB: UPDATE payment SET status = ACCEPTED or REJECTED WHERE status = PENDING
+    R->>DB: one transaction: approval APPROVED or DENIED + payment ACCEPTED or REJECTED
     Client->>P: GET /payment/{id}
-    P-->>Client: payment with its final status
+    P-->>Client: payment with its final status and reason
 ```
 
 How the design handles failure:
 
-- **Transactional outbox:** the payment and its Kafka message are saved in the same database transaction. If Kafka is down, the message waits in the database and is sent once Kafka recovers, so no payment is stuck in `PENDING`.
-- **At-least-once delivery:** a message can arrive twice. The risk service only changes payments that are still `PENDING`, so a duplicate has no effect.
-- **Kafka retention:** the payment service creates `payment_topic` itself, with a 7-day retention (`app.kafka.payment-topic.retention`). Kafka isn't the system of record: payments live in PostgreSQL, and the outbox keeps sent messages for 7 days. Retention only has to cover the longest time the risk service could be down.
+- **Approval tracking:** the payment and its `payment_approval` row, which holds the Kafka message, are saved in the same database transaction. If Kafka is down, the message waits in the database and is sent once Kafka recovers. Failed sends don't count as attempts.
+- **Optimistic locking:** an instance claims a row by updating it only if its `version` is unchanged, and commits that before sending. Several instances can run without sending the same attempt twice, and no lock is held while waiting on Kafka.
+- **Retries:** a payment with no decision is sent 6 times in total: 3 sends 3 minutes apart, then 3 sends 2 hours apart. Two hours after the last one it is `REJECTED` with the reason "No decision from risk engine", so no payment stays `PENDING` because the risk service never answered.
+- **At-least-once delivery:** a message can arrive twice. The risk service only applies a decision while the approval is still open, so the first decision wins.
+- **Kafka retention:** the payment service creates `payment_topic` itself, with a 7-day retention (`app.kafka.payment-topic.retention`). Kafka isn't the system of record: payments live in PostgreSQL, and each approval row keeps its message. Retention only has to cover the longest time the risk service could be down.
 - **Idempotent requests:** a client can retry `POST /payment/init` with the same `Idempotency-Key` and gets the original payment back instead of a second one.
 
 ## Tech stack
@@ -190,7 +195,7 @@ See [payment-service/README.md](payment-service/README.md) for configuration set
 ├── Dockerfile                               # builds either service image
 ├── compose.yaml                             # runs the whole platform locally
 ├── compose.debug.yaml                       # adds a debug port to the payment service
-├── payment-service/                         # REST API, payments, outbox publisher
+├── payment-service/                         # REST API, payments, approval sender
 ├── risk-service/                            # Kafka consumer, risk decisions
 └── upgrade-project-from-2020-to-2026.md     # 2026 review and upgrade plan
 ```

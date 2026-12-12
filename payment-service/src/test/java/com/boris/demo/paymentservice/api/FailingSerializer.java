@@ -47,7 +47,7 @@ public class FailingSerializer extends StringSerializer {
             }
         }
         if (failuresLeft.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
-            throw new SerializationException("simulated Kafka failure");
+            throw new SerializationException("Send failed", new IllegalStateException("simulated Kafka failure"));
         }
         return super.serialize(topic, data);
     }
