@@ -1,6 +1,5 @@
 package com.boris.demo.riskengine.services.impl;
 
-import com.boris.demo.riskengine.enums.PaymentStatusEnum;
 import com.boris.demo.riskengine.model.PaymentRequest;
 import com.boris.demo.riskengine.repository.PaymentRepository;
 import tools.jackson.databind.json.JsonMapper;
@@ -26,12 +25,11 @@ public class PaymentRiskService {
         String value = (String) cr.value();
         PaymentRequest paymentRequest = objectMapper.readValue( value, PaymentRequest.class );
         int risk = calculateRisk( paymentRequest );
-        PaymentStatusEnum paymentStatusEnum = risk<70 ? PaymentStatusEnum.ACCEPTED:PaymentStatusEnum.REJECTED;
-        int result = paymentRepository.updatePayment( paymentRequest.getId(), PaymentStatusEnum.PENDING, paymentStatusEnum );
-        if ( result>0) {
-            log.info("Update record for id: {} SUCCESS, set payment status {} ",  paymentRequest.getId(), paymentStatusEnum);
+        boolean approved = risk<70;
+        if ( paymentRepository.applyDecision( paymentRequest.getId(), approved ) ) {
+            log.info("Payment {} was {} by the risk engine", paymentRequest.getId(), approved ? "approved" : "denied");
         }else {
-            log.info("Update record for id: {} FAIL, set payment status",  paymentRequest.getId());
+            log.info("Ignored a duplicate or late message for payment {}: its approval is not open", paymentRequest.getId());
         }
     }
 

@@ -10,15 +10,14 @@ import com.boris.demo.paymentservice.model.InitPaymentRequest;
 import com.boris.demo.paymentservice.model.PageDTO;
 import com.boris.demo.paymentservice.model.Payment;
 import com.boris.demo.paymentservice.model.PaymentRequest;
-import com.boris.demo.paymentservice.entity.OutboxMessageEntity;
-import com.boris.demo.paymentservice.repository.OutboxRepository;
+import com.boris.demo.paymentservice.entity.PaymentApprovalEntity;
+import com.boris.demo.paymentservice.repository.PaymentApprovalRepository;
 import com.boris.demo.paymentservice.repository.JpaPaymentEntity;
 import com.boris.demo.paymentservice.repository.JpaPaymentMethodRepository;
 import com.boris.demo.paymentservice.repository.JpaUserRepository;
 import com.boris.demo.paymentservice.services.CurrencyService;
 import com.boris.demo.paymentservice.services.PaymentService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -29,6 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.Currency;
 import java.util.HexFormat;
 import java.util.Optional;
@@ -45,12 +45,9 @@ public class PaymentServiceImpl implements PaymentService {
     private final JpaUserRepository jpaUserRepository;
     private final JpaPaymentMethodRepository jpaPaymentMethodRepository;
     private final JpaPaymentEntity jpaPaymentEntity;
-    private final OutboxRepository outboxRepository;
+    private final PaymentApprovalRepository paymentApprovalRepository;
     private final CurrencyService currencyService;
     private final PaymentMapper paymentMapper;
-
-    @Value("${PAYMENT_TOPIC_NAME:payment_topic}")
-    private String paymentTopic;
 
     @Override
     public UUID initializePayment(String subject, InitPaymentRequest request, String idempotencyKey) {
@@ -93,7 +90,7 @@ public class PaymentServiceImpl implements PaymentService {
         payment = jpaPaymentEntity.saveAndFlush(payment);
 
         // Same transaction as the payment: either both exist or neither does.
-        outboxRepository.save(new OutboxMessageEntity(paymentTopic, payment.getId().toString(), paymentMessage(payment)));
+        paymentApprovalRepository.save(new PaymentApprovalEntity(payment, paymentMessage(payment), Instant.now()));
         return payment.getId();
     }
 

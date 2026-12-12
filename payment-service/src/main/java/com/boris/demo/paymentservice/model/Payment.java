@@ -27,4 +27,7 @@ public class Payment  {
 
 
     private PaymentStatusEnum paymentStatus;
+
+    /** Why the payment was accepted or rejected. Null while it is pending. */
+    private String statusReason;
 }

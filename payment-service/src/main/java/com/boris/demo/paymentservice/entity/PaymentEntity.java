@@ -1,6 +1,7 @@
 package com.boris.demo.paymentservice.entity;
 
 import com.boris.demo.paymentservice.enums.PaymentStatusEnum;
+import com.boris.demo.paymentservice.enums.PaymentStatusReasonEnum;
 import lombok.*;
 
 import jakarta.persistence.*;
@@ -39,6 +40,10 @@ public class PaymentEntity extends Auditable {
 
     @Enumerated(EnumType.STRING)
     private PaymentStatusEnum paymentStatus;
+
+    /** Why the payment was accepted or rejected. Null while it is pending. */
+    @Enumerated(EnumType.STRING)
+    private PaymentStatusReasonEnum statusReason;
 
     /** The Idempotency-Key the payer sent, if any. */
     @Column(name = "idempotency_key")
