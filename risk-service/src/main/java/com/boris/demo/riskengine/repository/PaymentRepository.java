@@ -1,9 +1,13 @@
 package com.boris.demo.riskengine.repository;
 
-import com.boris.demo.riskengine.enums.PaymentStatusEnum;
-
 import java.util.UUID;
 
 public interface PaymentRepository {
-    int updatePayment(UUID paymentId, PaymentStatusEnum from, PaymentStatusEnum to);
+
+    /**
+     * Records the decision on the approval and the payment, in one transaction.
+     *
+     * @return false if the approval already has a final status, in which case nothing changes
+     */
+    boolean applyDecision(UUID paymentId, boolean approved);
 }

@@ -12,8 +12,8 @@ import java.time.Duration;
 /**
  * Creates payment_topic with an explicit retention policy instead of relying on broker defaults.
  * <p>
- * Kafka is not the system of record: every payment is in PostgreSQL, and the outbox keeps each
- * message for a while after it is published. Retention only has to cover the longest time the
+ * Kafka is not the system of record: every payment is in PostgreSQL, and its approval row keeps
+ * the message and sends it again if no decision arrives. Retention only has to cover the longest time the
  * risk service may be down or behind. A consumer that falls further behind than that loses
  * messages, so alert on consumer lag well before it gets close.
  */
